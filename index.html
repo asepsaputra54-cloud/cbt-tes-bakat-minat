@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Login Ujian - SMK NEGERI 1 MARTAPURA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+    body { font-family: 'Poppins', sans-serif; touch-action: manipulation; }
+    
+    .animated-bg {
+      background: linear-gradient(-45deg, #667eea, #764ba2, #f093fb, #4facfe);
+      background-size: 400% 400%;
+      animation: gradientShift 10s ease infinite;
+    }
+    
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 2rem;
+    }
+
+    /* Optimalisasi input untuk jari (Touch Friendly) */
+    input, select { font-size: 16px !important; } /* Mencegah auto-zoom di iPhone/Android */
+  </style>
+</head>
+<body class="animated-bg min-h-screen flex items-center justify-center p-4">
+
+  <div class="w-full max-w-md relative z-10">
+    <div class="glass-card p-6 shadow-2xl">
+      
+      <div class="flex justify-center mb-4">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/9/9a/Logo_SMK_Bisa.png" 
+             alt="Logo" class="h-20 w-auto">
+      </div>
+      
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Sistem Ujian Online</h2>
+        <p class="text-gray-500 text-sm">SMK NEGERI 1 MARTAPURA</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <select id="loginType" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+          <option value="peserta">Login Peserta</option>
+          <option value="admin">Login Admin</option>
+          <option value="lihat_nilai">Lihat Nilai</option>
+        </select>
+
+        <div id="dynamicInputs" class="space-y-4">
+          <input type="text" id="noPeserta" placeholder="Nomor Peserta" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-purple-500">
+          <input type="password" id="password" placeholder="Password" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-purple-500">
+          <input type="text" id="pinSesi" placeholder="PIN Sesi" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-purple-500">
+        </div>
+
+        <div id="errorMsg" class="hidden bg-red-100 text-red-600 p-3 rounded-lg text-sm text-center font-medium"></div>
+
+        <button type="submit" id="btnSubmit" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-4 rounded-xl shadow-lg active:scale-95 transition-transform">
+          <span id="btnText">MULAI UJIAN</span>
+        </button>
+      </form>
+
+      <div class="mt-6 flex justify-center">
+        <div class="flex items-center gap-2 bg-white/50 px-3 py-1 rounded-full border border-white">
+          <span class="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+          <span id="ping" class="text-xs font-mono text-gray-600">0ms</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzaSiHqT8EQ58_42gPdrGBWD3ZxWop0SKESRNQU5Pibo92Q-XqQLXcQ-IMhuJ2FFcWZ/exec";
+
+    // Update tampilan input berdasarkan pilihan
+    const loginType = document.getElementById('loginType');
+    const dynamicInputs = document.getElementById('dynamicInputs');
+
+    loginType.addEventListener('change', function() {
+      let html = '';
+      if (this.value === 'peserta') {
+        html = `<input type="text" id="noPeserta" placeholder="Nomor Peserta" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">
+                <input type="password" id="password" placeholder="Password" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">
+                <input type="text" id="pinSesi" placeholder="PIN Sesi" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">`;
+        document.getElementById('btnText').innerText = "MULAI UJIAN";
+      } else if (this.value === 'admin') {
+        html = `<input type="text" id="username" placeholder="Username Admin" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">
+                <input type="password" id="password" placeholder="Password Admin" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">`;
+        document.getElementById('btnText').innerText = "LOGIN ADMIN";
+      } else {
+        html = `<input type="text" id="noPesertaNilai" placeholder="Nomor Peserta" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none">`;
+        document.getElementById('btnText').innerText = "LIHAT NILAI";
+      }
+      dynamicInputs.innerHTML = html;
+    });
+
+    // Handle Login dengan Fetch GET (CORS Friendly)
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const btn = document.getElementById('btnSubmit');
+      const error = document.getElementById('errorMsg');
+      const btnText = document.getElementById('btnText');
+      
+      error.classList.add('hidden');
+      btn.disabled = true;
+      btnText.innerText = "MENGHUBUNGKAN...";
+
+      // Ambil data
+      const type = loginType.value;
+      let queryParams = `?loginType=${type}`;
+      
+      if(type === 'peserta') {
+        queryParams += `&noPeserta=${encodeURIComponent(document.getElementById('noPeserta').value)}`;
+        queryParams += `&password=${encodeURIComponent(document.getElementById('password').value)}`;
+        queryParams += `&pinSesi=${encodeURIComponent(document.getElementById('pinSesi').value)}`;
+      } else if(type === 'admin') {
+        queryParams += `&username=${encodeURIComponent(document.getElementById('username').value)}`;
+        queryParams += `&password=${encodeURIComponent(document.getElementById('password').value)}`;
+      } else {
+        queryParams += `&noPeserta=${encodeURIComponent(document.getElementById('noPesertaNilai').value)}`;
+      }
+
+      // Fetch ke Google Apps Script
+      fetch(WEB_APP_URL + queryParams)
+        .then(res => res.json())
+        .then(data => {
+          if(data.success) {
+            btnText.innerText = "BERHASIL!";
+            btn.classList.replace('bg-gradient-to-r', 'bg-green-600');
+            
+            // Simpan Session
+            sessionStorage.setItem('sessionId', data.sessionId);
+            
+            // Redirect ke halaman ujian (Biasanya diarahkan balik ke Web App dengan parameter page)
+            setTimeout(() => {
+              window.top.location.href = WEB_APP_URL + "?page=" + data.redirectPage + "&sessionId=" + data.sessionId;
+            }, 500);
+          } else {
+            throw new Error(data.message || "Data tidak valid");
+          }
+        })
+        .catch(err => {
+          btn.disabled = false;
+          btnText.innerText = "COBA LAGI";
+          error.innerText = err.message;
+          error.classList.remove('hidden');
+        });
+    });
+
+    // Simulasi Ping
+    setInterval(() => {
+      document.getElementById('ping').innerText = Math.floor(Math.random() * 20 + 10) + "ms";
+    }, 2000);
+  </script>
+</body>
+</html>
